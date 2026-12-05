@@ -154,12 +154,17 @@ async function fetchFile(name){
 async function headFile(name){
   if(!IMG && SERVED){
     try{
-      const r = await fetch('head/' + encodeURIComponent(name));
+      const r = await fetch('head/' + name.split('/').map(encodeURIComponent).join('/'));
       if(r.ok) return await r.json();
     }catch(e){}
     return {exists:false};
   }
-  return IMG ? await IMG.head(name) : {exists:false};
+  if(!IMG) return {exists:false};
+  let h = await IMG.head(name);
+  if(!h || !h.exists){                       /* 镜像索引只有 basename */
+    h = await IMG.head(String(name).split('/').pop());
+  }
+  return h || {exists:false};
 }
 async function getFile(name){
   const k=String(name).toUpperCase();
@@ -213,6 +218,12 @@ async function validate(){
   }
   return VALID;
 }
+function fmtOf(v){
+  if([MGP2,MGCF,MGDA,MGEF].includes(v.magic)) return '已支持';
+  if(v.kind==='AUDIO' || /\.DWD$/i.test(v.name)) return 'DWD 音效（已支持）';
+  if(/^(OPEN|MARK)\.PAT$/i.test(v.name)) return 'FLC 动画（已支持）';
+  return '未解格式';
+}
 function validationHTML(){
   const ok=VALID.filter(v=>v.state==='ok').length;
   const warn=VALID.filter(v=>v.state==='size').length;
@@ -227,10 +238,10 @@ function validationHTML(){
     if(v.state==='missing'){ color='var(--warn)'; st='缺失'; }
     if(v.state==='magic'){ color='var(--warn)'; st=`魔数 ${v.got}`; }
     h+=`<tr><td>${v.name}</td><td>${v.kind}</td><td>${v.size}</td><td>${v.magic}</td>`+
-       `<td>${[MGP2,MGCF,MGDA,MGEF].includes(v.magic)?'已支持':'未解格式'}</td>`+
+       `<td>${fmtOf(v)}</td>`+
        `<td style="color:${color}">${st}</td></tr>`;
   }
-  return h+'</table><p class="meta">规则固定：只认以上 43 个文件；魔数不符不采信；大小不同仅提示。</p>';
+  return h+'</table><p class="meta">规则：按清单逐个核对魔数与大小；魔数不符不采信；大小不同仅提示。</p>';
 }
 
 /* ================= 素材列表 ================= */
