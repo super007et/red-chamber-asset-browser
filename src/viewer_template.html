@@ -53,6 +53,22 @@
                   padding:6px 4px;font-size:12px;cursor:pointer}
   .audlist button:hover{border-color:var(--accent)}
   .audlist button.on{background:var(--accent2);color:#04121f;border-color:var(--accent2);font-weight:600}
+  .scrbar{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex:none}
+  .scrbar input{flex:1;background:#181c22;border:1px solid var(--line);color:var(--txt);
+                border-radius:6px;padding:6px 8px;font-size:12.5px}
+  .scrbar input:focus{outline:none;border-color:var(--accent)}
+  .scrwrap{flex:1;display:flex;gap:8px;min-height:0}
+  .scrlist{width:210px;min-width:150px;overflow:auto;border:1px solid var(--line);
+           border-radius:6px;padding:4px;background:#15191f}
+  .scrlist button{display:block;width:100%;text-align:left;background:transparent;border:0;
+                  color:var(--dim);padding:3px 6px;font-size:12px;cursor:pointer;border-radius:4px;
+                  font-family:Consolas,monospace}
+  .scrlist button:hover{background:#222831;color:var(--txt)}
+  .scrlist button.on{background:var(--accent2);color:#04121f;font-weight:700}
+  .scrbody{flex:1;margin:0;overflow:auto;background:#0c0e11;border:1px solid var(--line);
+           border-radius:6px;padding:10px;color:#d8dee9;white-space:pre-wrap;
+           font:12px/1.55 Consolas,"Microsoft YaHei",monospace}
+  .scrbody mark{background:var(--accent);color:#1a1200;border-radius:2px}
   #thumbs{flex:1;overflow:auto;padding:9px;display:grid;
           grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px;align-content:start}
   .card{background:#15191f;border:1px solid var(--line);border-radius:6px;padding:4px;cursor:pointer}
@@ -252,7 +268,7 @@ const last={pat:null, vid:null, more:'algo'};
 function buildTabs(){
   const t=document.getElementById('tabs');
   t.innerHTML='';
-  [['img','图片'],['vid','视频'],['aud','音频'],['more','校验 · DAT · 字型 · 算法']].forEach(([v,label])=>{
+  [['img','图片'],['vid','视频'],['aud','音频'],['scr','剧本'],['more','校验 · DAT · 字型 · 算法']].forEach(([v,label])=>{
     const b=document.createElement('button');
     b.dataset.tab=v; b.textContent=label;
     b.onclick=()=>setTab(v);
@@ -291,6 +307,8 @@ function setTab(tab){
     showVideo(last.vid || 'OPEN');
   }else if(tab==='aud'){
     showAudioList();
+  }else if(tab==='scr'){
+    showScript();
   }else{
     subButtons([
       {label:'校验', m:'check', onclick:()=>runMore('check')},
@@ -1015,6 +1033,96 @@ async function playCdda(no){
   try{ await a.play(); }catch(e){ if(st()) st.textContent='播放失败：'+e.message; }
   cdUI(); cdMarks();
 }
+/* ================= 剧本（GAME.SCR） ================= */
+let SCR={text:null, procs:[], sel:null, term:''};
+async function loadScript(){
+  if(SCR.text) return SCR.text;
+  const raw = await getFile('GAME.SCR');
+  const out = new Uint8Array(raw.length);
+  for(let i=0;i<raw.length;i++) out[i]=(0x10B - raw[i]) & 0xFF;   /* 单字节替换 */
+  let t;
+  try{ t=new TextDecoder('big5').decode(out); }
+  catch(e){ t=new TextDecoder('utf-8').decode(out); }
+  SCR.text=t;
+  const ms=[...t.matchAll(/^PROC\s+([A-Za-z0-9_]+)/gm)];
+  SCR.procs=ms.map((m,i)=>({name:m[1], start:m.index,
+                            end: i+1<ms.length ? ms[i+1].index : t.length}));
+  return t;
+}
+function escHTML(x){ return x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
+function hlTerm(text, term){
+  const h=escHTML(text);
+  if(!term) return h;
+  const t=escHTML(term).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
+  try{ return h.replace(new RegExp(t,'gi'), m=>`<mark>${m}</mark>`); }
+  catch(e){ return h; }
+}
+function showScript(){
+  stopVid();
+  const p=pane();
+  p.innerHTML=`<div class="scrbar">
+      <input id="scrfind" placeholder="搜台词 / PROC 名（如 寶玉、GOTOAREA、GEV0101）">
+      <span class="meta" id="scrstat">读取 GAME.SCR …</span>
+    </div>
+    <div class="scrwrap"><div id="scrlist" class="scrlist"></div>
+      <pre id="scrbody" class="scrbody"></pre></div>`;
+  const box=document.getElementById('scrfind');
+  box.oninput=()=>{ SCR.term=box.value.trim(); renderScrList(); };
+  loadScript().then(t=>{
+    document.getElementById('scrstat').textContent =
+      `${SCR.procs.length} 个 PROC · ${t.split('\n').length} 行 · ${t.length} 字符`;
+    renderScrList();
+    if(SCR.sel==null) selectProc(0);
+    else selectProc(SCR.sel);
+  }).catch(e=>{
+    document.getElementById('scrstat').textContent='读取失败：'+e.message;
+  });
+}
+function scrMatches(term){
+  if(!term) return SCR.procs.map((p,i)=>i);
+  const t=term.toLowerCase();
+  const out=[];
+  for(let i=0;i<SCR.procs.length;i++){
+    const p=SCR.procs[i];
+    if(p.name.toLowerCase().includes(t)){ out.push(i); continue; }
+    const body=SCR.text.slice(p.start,p.end).toLowerCase();
+    if(body.includes(t)) out.push(i);
+  }
+  return out;
+}
+function renderScrList(){
+  const box=document.getElementById('scrlist');
+  if(!box) return;
+  const idx=scrMatches(SCR.term);
+  box.innerHTML='';
+  if(!idx.length){ box.innerHTML='<div class="meta" style="padding:6px">没有匹配</div>'; return; }
+  for(const i of idx.slice(0,600)){
+    const b=document.createElement('button');
+    b.textContent=SCR.procs[i].name;
+    b.dataset.i=i;
+    if(i===SCR.sel) b.classList.add('on');
+    b.onclick=()=>selectProc(i);
+    box.appendChild(b);
+  }
+  const st=document.getElementById('scrstat');
+  if(st && SCR.term) st.textContent=`匹配 ${idx.length} / ${SCR.procs.length} 个 PROC`;
+}
+function selectProc(i){
+  SCR.sel=i;
+  const p=SCR.procs[i];
+  if(!p) return;
+  document.querySelectorAll('#scrlist button').forEach(b=>b.classList.toggle('on', +b.dataset.i===i));
+  const body=document.getElementById('scrbody');
+  if(body){
+    body.innerHTML=hlTerm(SCR.text.slice(p.start,p.end), SCR.term);
+    body.scrollTop=0;
+  }
+  const st=document.getElementById('scrstat');
+  if(st && !SCR.term){
+    st.textContent=`${SCR.procs.length} 个 PROC · ${SCR.text.split('\n').length} 行 · 当前 ${p.name}`;
+  }
+}
+
 function showAudioList(){
   stopVid(); stopAudio();
   subButtons([]);
