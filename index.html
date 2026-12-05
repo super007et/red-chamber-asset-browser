@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<title>红楼梦十二金钗 · 素材浏览器</title>
+<style>
+  :root{--bg:#14161a;--panel:#1b1f26;--line:#2a3038;--txt:#e6e8ec;--dim:#9aa3b2;
+        --accent:#e0b34a;--accent2:#6fb3ff;--ok:#59c07a;--warn:#e06c6c;--gold:#d8a13a}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:13px/1.55 "Segoe UI","Microsoft YaHei",sans-serif;background:var(--bg);
+       color:var(--txt);display:flex;flex-direction:column}
+  header{padding:9px 14px;border-bottom:1px solid var(--line);background:var(--panel);
+         display:flex;align-items:center;gap:9px;flex-wrap:wrap;flex:none}
+  header h1{font-size:14px;margin:0;font-weight:600;white-space:nowrap}
+  .sub{color:var(--dim);font-size:12px}
+  .spacer{flex:1}
+  button.btn{background:#222831;color:var(--txt);border:1px solid var(--line);
+      border-radius:6px;padding:5px 10px;cursor:pointer;font-size:12.5px}
+  button.btn:hover{border-color:var(--accent)}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:#181c22}
+  .seg>span{font-size:11px;color:var(--dim);padding:0 7px;display:flex;align-items:center;border-right:1px solid var(--line)}
+  .seg button{background:transparent;border:0;color:var(--dim);padding:4px 9px;cursor:pointer;font-size:12px}
+  .seg button.on{background:var(--accent);color:#1a1200;font-weight:600}
+  .sw{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--dim);
+      background:#222831;border:1px solid var(--line);border-radius:7px;padding:3px 8px}
+  main{flex:1;display:flex;min-height:0}
+  aside{width:430px;min-width:300px;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  #types{padding:8px 10px;display:flex;gap:5px;flex-wrap:wrap;border-bottom:1px solid var(--line);flex:none}
+  #types button{background:#222831;color:var(--txt);border:1px solid var(--line);border-radius:6px;
+                padding:3px 8px;font-size:12px;cursor:pointer}
+  #types button.on{background:var(--accent2);color:#04121f;border-color:var(--accent2);font-weight:600}
+  #thumbs{flex:1;overflow:auto;padding:9px;display:grid;
+          grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:7px;align-content:start}
+  .card{background:#15191f;border:1px solid var(--line);border-radius:6px;padding:4px;cursor:pointer}
+  .card:hover{border-color:var(--accent)}
+  .card.on{border-color:var(--accent2);box-shadow:0 0 0 1px var(--accent2) inset}
+  canvas.thumb{width:100%;height:64px;background:#0c0e11;border-radius:3px;display:block;image-rendering:pixelated}
+  .cap{font-size:10px;color:var(--dim);margin-top:2px;display:flex;justify-content:space-between}
+  section{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;min-height:0}
+  #bigwrap{flex:none;display:flex;justify-content:center;background:#0c0e11;border:1px solid var(--line);
+           border-radius:8px;padding:8px}
+  #big{image-rendering:pixelated;max-width:100%;max-height:62vh}
+  #tools{display:flex;align-items:center;gap:9px;margin-top:9px}
+  #meta{margin-top:10px;font-size:12px;color:var(--dim);white-space:pre-wrap;font-family:Consolas,monospace}
+  .spin{color:var(--dim);font-size:13px;padding:14px}
+  .meta{color:var(--dim);font-size:12px;margin-bottom:8px}
+  table{border-collapse:collapse;margin:6px 0;font-size:12.5px;max-width:100%}
+  td{overflow-wrap:anywhere}
+  th,td{border:1px solid var(--line);padding:3px 8px;text-align:left}
+  th{background:#222831;color:var(--accent)}
+  pre{background:#0d1014;border:1px solid var(--line);border-radius:8px;padding:10px;
+      font:12px/1.5 Consolas,monospace;color:#cfe3ff;
+      white-space:pre-wrap;overflow-wrap:anywhere;overflow:visible}
+  code{background:#0d1014;padding:1px 5px;border-radius:4px;color:#ffd479}
+  h2{color:var(--accent);font-size:15px;margin:18px 0 7px;border-left:3px solid var(--accent);padding-left:9px}
+  .tag{font-size:11px;padding:1px 6px;border-radius:4px;background:#2b333d;color:var(--dim)}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>红楼梦十二金钗 · 素材浏览器</h1>
+  <span class="sub" id="mode">—</span>
+  <span class="spacer"></span>
+  <span class="seg" id="segLang"><span>语言</span><button data-v="s" class="on">简体</button><button data-v="t">繁體</button></span>
+  <span class="seg" id="segLzw"><span>LZW 词典</span>
+    <button data-v="first" class="on">首字符</button><button data-v="last">末字符</button>
+  </span>
+  <span class="seg" id="segPal"><span>调色板</span>
+    <button data-v="dac" class="on">位复制</button><button data-v="mul4">×4</button>
+  </span>
+  <label class="sw"><input type="checkbox" id="optKey0" checked> 索引0=透明</label>
+  <button class="btn" id="btnValidate">校验</button>
+  <button class="btn" id="btnOpen" style="margin-left:auto">打开光盘镜像…</button>
+  <input id="pick" type="file" accept=".bin,.iso,.img" style="display:none">
+</header>
+
+<main>
+  <aside>
+    <div id="types"></div>
+    <div id="thumbs"><div class="spin">点右上角「打开光盘镜像…」选择 HLM.bin</div></div>
+  </aside>
+  <section id="pane">
+    <div class="spin">尚未选择素材。打开镜像后，左侧点任意缩略图即可在此预览。</div>
+  </section>
+</main>
+
+<script>const MANIFEST = [{"name":"AREA.DAT","size":1946,"magic":"4D474441","kind":"DAT"},{"name":"AREA.PAT","size":11753103,"magic":"4D475032","kind":"PAT"},{"name":"AREAITEM.DAT","size":313,"magic":"4D474441","kind":"DAT"},{"name":"AREALOOK.DAT","size":326,"magic":"4D474441","kind":"DAT"},{"name":"ASC16.FON","size":3871,"magic":"4D474546","kind":"FON"},{"name":"ASC24.FON","size":12322,"magic":"4D474546","kind":"FON"},{"name":"CL24.FON","size":1211115,"magic":"4D474346","kind":"FON"},{"name":"CM16.FON","size":523743,"magic":"4D474346","kind":"FON"},{"name":"CM24.FON","size":1211115,"magic":"4D474346","kind":"FON"},{"name":"END.PAT","size":2679082,"magic":"4D475032","kind":"PAT"},{"name":"EVENT.DAT","size":6721,"magic":"4D474441","kind":"DAT"},{"name":"EVENT.PAT","size":10845177,"magic":"4D475032","kind":"PAT"},{"name":"EVENTEYE.PAT","size":1018932,"magic":"4D475032","kind":"PAT"},{"name":"FACE.DAT","size":3640,"magic":"4D474441","kind":"DAT"},{"name":"FACE.PAT","size":1082693,"magic":"4D475032","kind":"PAT"},{"name":"GAME.PAL","size":768,"magic":"0000003C","kind":"PAL"},{"name":"GAME.SCR","size":416806,"magic":"E1CECECE","kind":"SCR"},{"name":"GRADIENT.PAL","size":768,"magic":"0000001F","kind":"PAL"},{"name":"INSTALL.DAT","size":1365,"magic":"54312E49","kind":"DAT"},{"name":"ITEM.DAT","size":9988,"magic":"4D474441","kind":"DAT"},{"name":"ITEM.PAT","size":60224,"magic":"4D475032","kind":"PAT"},{"name":"LCD.FON","size":6175,"magic":"4D474546","kind":"FON"},{"name":"MAIN.PAL","size":768,"magic":"00000000","kind":"PAL"},{"name":"MAP.PAT","size":211851,"magic":"4D475032","kind":"PAT"},{"name":"MARK.PAT","size":4744780,"magic":"4C664800","kind":"PAT"},{"name":"MOUSE.PAT","size":11389,"magic":"4D475032","kind":"PAT"},{"name":"OPEN.PAT","size":58832722,"magic":"52B78103","kind":"PAT"},{"name":"PERSON.DAT","size":946,"magic":"4D474441","kind":"DAT"},{"name":"PERSON.PAT","size":1615133,"magic":"4D475032","kind":"PAT"},{"name":"SAREA.PAT","size":1003769,"magic":"4D475032","kind":"PAT"},{"name":"SAVE.DAT","size":50298,"magic":"4D474441","kind":"DAT"},{"name":"SETUP.FON","size":3135,"magic":"4D474346","kind":"FON"},{"name":"SETUP.PAL","size":768,"magic":"0000003C","kind":"PAL"},{"name":"SETUP.PAT","size":130141,"magic":"0A050108","kind":"PAT"},{"name":"SETUPCD.FON","size":3199,"magic":"4D474346","kind":"FON"},{"name":"STAFF.DAT","size":788,"magic":"ADEC2020","kind":"DAT"},{"name":"STAFF.PAT","size":278413,"magic":"4D475032","kind":"PAT"},{"name":"SYSTEM.PAT","size":803809,"magic":"4D475032","kind":"PAT"},{"name":"TITLE.PAL","size":768,"magic":"0000003C","kind":"PAL"},{"name":"TITLE.PAT","size":383057,"magic":"4D475032","kind":"PAT"},{"name":"TRUEGAME.PAL","size":1036,"magic":"44495350","kind":"PAL"},{"name":"UNINST.DAT","size":1384,"magic":"54312E49","kind":"DAT"},{"name":"WINICON.PAT","size":97725,"magic":"4D475032","kind":"PAT"}];</script>
+<script src="iso9660.js"></script>
+<script src="hlm.js"></script>
+<script>
+const S2T = {"与":"與","个":"個","为":"為","产":"產","仅":"僅","侧":"側","写":"寫","则":"則","动":"動","单":"單","压":"壓","后":"後","启":"啟","图":"圖","场":"場","复":"複","梦":"夢","头":"頭","实":"實","宽":"寬","对":"對","异":"異","态":"態","扩":"擴","择":"擇","换":"換","据":"據","数":"數","旧":"舊","时":"時","显":"顯","机":"機","条":"條","栏":"欄","楼":"樓","没":"沒","浏":"瀏","点":"點","状":"狀","画":"畫","盖":"蓋","盘":"盤","码":"碼","类":"類","红":"紅","紧":"緊","纯":"純","绘":"繪","缀":"綴","编":"編","缩":"縮","节":"節","规":"規","览":"覽","认":"認","访":"訪","词":"詞","话":"話","请":"請","读":"讀","调":"調","败":"敗","资":"資","转":"轉","输":"輸","过":"過","选":"選","里":"裡","钗":"釵","钮":"鈕","镜":"鏡","长":"長","问":"問","阶":"階","顶":"頂","项":"項","预":"預","验":"驗","带":"帶","帧":"幀","开":"開","义":"義","体":"體","传":"傳","价":"價","众":"眾","优":"優","会":"會","伟":"偉","关":"關","兴":"興","决":"決","况":"況","准":"準","减":"減","几":"幾","击":"擊","刘":"劉","办":"辦","务":"務","劳":"勞","势":"勢","历":"歷","变":"變","号":"號","吗":"嗎","员":"員","响":"響","园":"園","围":"圍","报":"報","拟":"擬","拨":"撥","样":"樣","档":"檔","毕":"畢","气":"氣","汇":"彙","汉":"漢","测":"測","满":"滿","热":"熱","爱":"愛","现":"現","环":"環","电":"電","种":"種","积":"積","称":"稱","笔":"筆","简":"簡","算":"算","纪":"紀","纬":"緯","经":"經","给":"給","统":"統","络":"絡","维":"維","网":"網","绍":"紹","线":"線","组":"組","细":"細","终":"終","结":"結","继":"繼","续":"續","织":"織","练":"練","绎":"繹"};
+
+/* ================= 状态 ================= */
+let IMG=null, FILES={}, PATS={}, FONS={}, VALID=[], cache=new Map();
+let curPat=null, curIdx=null;
+const algorithms={lzw:'first', pal:'dac'};
+const MGP2='4D475032', MGCF='4D474346', MGDA='4D474441', MGEF='4D474546';
+
+/* ================= 分段按钮 ================= */
+function bindSeg(id, key){
+  const el=document.getElementById(id);
+  el.querySelectorAll('button').forEach(b=>{
+    b.onclick=()=>{
+      el.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+      algorithms[key]=b.dataset.v;
+      cache.clear();
+      if(curPat) showPat(curPat, curIdx);
+    };
+  });
+}
+bindSeg('segLzw','lzw');
+bindSeg('segPal','pal');
+document.getElementById('optKey0').onchange=()=>{ if(curPat) showPat(curPat, curIdx); };
+
+/* ================= 数据访问 ================= */
+async function headFile(name){ return IMG ? await IMG.head(name) : {exists:false}; }
+async function getFile(name){
+  const k=String(name).toUpperCase();
+  if(FILES[k]) return FILES[k];
+  if(!IMG) throw new Error('未打开镜像');
+  const b=await IMG.read(name);
+  if(!b) throw new Error('镜像里没有 '+name);
+  FILES[k]=b; return b;
+}
+function key0(){ return document.getElementById('optKey0').checked; }
+function palMode(){ return algorithms.pal==='dac'; }
+function lzwFirst(){ return algorithms.lzw==='first'; }
+
+/* ================= 绘制 ================= */
+function drawTo(canvas, px, w, h, pal, k0){
+  canvas.width=w; canvas.height=h;
+  const ctx=canvas.getContext('2d');
+  if(k0){
+    const S=8;
+    for(let y=0;y<h;y+=S) for(let x=0;x<w;x+=S){
+      ctx.fillStyle=(((x/S)+(y/S))&1)?'#2a2f36':'#20242a';
+      ctx.fillRect(x,y,S,S);
+    }
+  }
+  const img=ctx.createImageData(w,h), d=img.data;
+  for(let i=0,o=0;i<w*h;i++,o+=4){
+    const v=px[i];
+    if(k0 && v===0){ d[o+3]=0; continue; }
+    const q=v*3;
+    d[o]=pal[q]; d[o+1]=pal[q+1]; d[o+2]=pal[q+2]; d[o+3]=255;
+  }
+  const tmp=document.createElement('canvas');
+  tmp.width=w; tmp.height=h;
+  tmp.getContext('2d').putImageData(img,0,0);
+  ctx.drawImage(tmp,0,0);
+}
+
+/* ================= 校验 ================= */
+async function validate(){
+  VALID=[];
+  for(const m of MANIFEST){
+    const h=await headFile(m.name);
+    if(!h.exists){ VALID.push({...m,state:'missing'}); continue; }
+    if(h.magic!==m.magic){ VALID.push({...m,state:'magic',got:h.magic}); continue; }
+    VALID.push({...m,state:h.size===m.size?'ok':'size',got:h.size});
+  }
+  return VALID;
+}
+function validationHTML(){
+  const ok=VALID.filter(v=>v.state==='ok').length;
+  const warn=VALID.filter(v=>v.state==='size').length;
+  const bad=VALID.filter(v=>v.state==='missing'||v.state==='magic').length;
+  let h=`<div class="meta">资产校验：<b style="color:var(--ok)">${ok} 通过</b>`+
+        (warn?` / <b style="color:var(--gold)">${warn} 大小不同</b>`:'')+
+        (bad?` / <b style="color:var(--warn)">${bad} 异常</b>`:'')+` / 共 ${MANIFEST.length}</div>`;
+  h+='<table><tr><th>文件</th><th>类型</th><th>清单大小</th><th>魔数</th><th>格式</th><th>状态</th></tr>';
+  for(const v of VALID){
+    let color='var(--ok)', st='✓';
+    if(v.state==='size'){ color='var(--gold)'; st=`大小 ${v.got}（清单 ${v.size}）`; }
+    if(v.state==='missing'){ color='var(--warn)'; st='缺失'; }
+    if(v.state==='magic'){ color='var(--warn)'; st=`魔数 ${v.got}`; }
+    h+=`<tr><td>${v.name}</td><td>${v.kind}</td><td>${v.size}</td><td>${v.magic}</td>`+
+       `<td>${[MGP2,MGCF,MGDA,MGEF].includes(v.magic)?'已支持':'未解格式'}</td>`+
+       `<td style="color:${color}">${st}</td></tr>`;
+  }
+  return h+'</table><p class="meta">规则固定：只认以上 43 个文件；魔数不符不采信；大小不同仅提示。</p>';
+}
+
+/* ================= 素材列表 ================= */
+const PAT_NAMES=()=>MANIFEST.filter(m=>m.kind==='PAT'&&m.magic===MGP2).map(m=>m.name.replace(/\.PAT$/i,''));
+function buildTypes(){
+  const t=document.getElementById('types'); t.innerHTML='';
+  PAT_NAMES().forEach(k=>{
+    const b=document.createElement('button');
+    b.textContent=`${k} (${PATS[k]?PATS[k].entries.length:'…'})`;
+    b.dataset.k=k; b.onclick=()=>showPat(k); t.appendChild(b);
+  });
+  const b1=document.createElement('button'); b1.textContent='校验';
+  b1.onclick=async ()=>{ const p=pane(); p.innerHTML='<div class="spin">校验中…</div>';
+    await validate(); p.innerHTML=validationHTML(); markType(null); };
+  const b2=document.createElement('button'); b2.textContent='DAT';
+  b2.onclick=showDats;
+  const b3=document.createElement('button'); b3.textContent='字型';
+  b3.onclick=showFonts;
+  const b4=document.createElement('button'); b4.textContent='算法';
+  b4.onclick=showAlgo;
+  [b1,b2,b3,b4].forEach(b=>t.appendChild(b));
+}
+function markType(k){
+  document.querySelectorAll('#types button').forEach(b=>b.classList.toggle('on', b.dataset.k===k));
+  curPat=k||null;
+}
+function pane(){ return document.getElementById('pane'); }
+
+async function showPat(k, keepIdx){
+  markType(k);
+  const grid=document.getElementById('thumbs');
+  grid.innerHTML='<div class="spin">读取 '+k+'.PAT …</div>';
+  if(!PATS[k]){
+    try{
+      const b=await getFile(k+'.PAT');
+      PATS[k]=parseMGP2(b);
+      const btn=[...document.querySelectorAll('#types button')].find(x=>x.dataset.k===k);
+      if(btn) btn.textContent=`${k} (${PATS[k].entries.length})`;
+    }catch(e){ grid.innerHTML=`<div class="spin" style="color:var(--warn)">读取失败：${e.message}</div>`; return; }
+  }
+  const p=PATS[k], buf=await getFile(k+'.PAT');
+  if(p.codec===undefined){ grid.innerHTML='<div class="spin">格式不支持</div>'; return; }
+
+  pane().innerHTML='<div class="spin">点左侧缩略图预览</div>';
+  curIdx=null;
+  grid.innerHTML='';
+  const paint=(cv)=>{
+    const idx=+cv.dataset.idx, ent=p.entries[idx];
+    try{
+      const r=decodeEntry(buf,p,ent,lzwFirst());
+      drawTo(cv,r.px,ent.w,ent.h,paletteFor(buf,p,ent,palMode(),r.used),key0());
+    }catch(err){}
+  };
+  const io=new IntersectionObserver(es=>{
+    for(const e of es){ if(!e.isIntersecting) continue; io.unobserve(e.target); paint(e.target); }
+  },{root:document.getElementById('thumbs'), rootMargin:'200px'});
+
+  p.entries.forEach((ent,idx)=>{
+    const card=document.createElement('div'); card.className='card'; card.dataset.idx=idx;
+    const cv=document.createElement('canvas'); cv.className='thumb'; cv.dataset.idx=idx;
+    card.appendChild(cv);
+    const cap=document.createElement('div'); cap.className='cap';
+    cap.innerHTML=`<span>#${idx}</span><span>${ent.w}×${ent.h}</span>`;
+    card.appendChild(cap);
+    card.onclick=()=>selectFrame(k,idx,card);
+    grid.appendChild(card);
+    if(grid.children.length<=3) paint(cv); else io.observe(cv);
+  });
+  if(keepIdx!=null && p.entries[keepIdx]) selectFrame(k, keepIdx, grid.querySelector(`.card[data-idx="${keepIdx}"]`));
+}
+
+function selectFrame(k, idx, card){
+  document.querySelectorAll('#thumbs .card').forEach(c=>c.classList.remove('on'));
+  if(card) card.classList.add('on');
+  curPat=k; curIdx=idx;
+  const p=PATS[k], ent=p.entries[idx];
+  const buf=FILES[(k+'.PAT').toUpperCase()];
+  const r=decodeEntry(buf,p,ent,lzwFirst());
+  const pal=paletteFor(buf,p,ent,palMode(),r.used);
+  const pn=pane();
+  pn.innerHTML='<div id="bigwrap"><canvas id="big"></canvas></div>'+
+             '<div id="tools"><button class="btn" id="btnSave">保存 PNG</button>'+
+             '<span class="sub" id="saveHint"></span></div><div id="meta"></div>';
+  drawTo(document.getElementById('big'), r.px, ent.w, ent.h, pal, key0());
+  const saveBtn=document.getElementById('btnSave');
+  if(saveBtn){
+    saveBtn.onclick=()=>{
+      const cv=document.getElementById('big');
+      cv.toBlob(blob=>{
+        const a=document.createElement('a');
+        a.href=URL.createObjectURL(blob);
+        a.download=`${k}_${String(idx).padStart(3,'0')}_${ent.w}x${ent.h}.png`;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(()=>URL.revokeObjectURL(a.href), 4000);
+        const h=document.getElementById('saveHint');
+        if(h){ h.textContent='已保存 '+a.download; }
+      }, 'image/png');
+    };
+  }
+  document.getElementById('meta').textContent =
+`${k}.PAT 第 ${idx} 帧
+尺寸 ${ent.w} × ${ent.h}
+文件偏移 0x${ent.off.toString(16).toUpperCase()}   压缩长度 ${ent.size} 字节
+编码 ${['RAW','PCX-RLE','LZW'][p.codec]||p.codec}
+算法 LZW=${lzwFirst()?'首字符':'末字符'} · 调色板=${palMode()?'位复制':'×4'} · 索引0=${key0()?'透明':'显示'}`;
+}
+
+/* ================= DAT / 字型 / 算法 ================= */
+async function showDats(){
+  markType(null);
+  const pn=pane(); pn.innerHTML='<div class="spin">读取 DAT …</div>';
+  let html='';
+  for(const m of MANIFEST.filter(x=>x.kind==='DAT')){
+    let b; try{ b=await getFile(m.name); }catch(e){ continue; }
+    const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    const count=dv.getUint32(0x1D,true), rec=dv.getUint16(0x21,true);
+    const off=b.length-count*rec;
+    html+=`<h2>${m.name} <span class="tag">${count} 条 × ${rec} 字节 · 数据起点 0x${off.toString(16).toUpperCase()}</span></h2>`;
+    html+='<table><tr><th style="width:52px">#</th><th>hex</th></tr>';
+    for(let i=0;i<Math.min(count,40);i++){
+      const r=b.subarray(off+i*rec, off+(i+1)*rec);
+      html+=`<tr><td>${i}</td><td style="font-family:Consolas,monospace">${[...r].map(x=>x.toString(16).padStart(2,'0')).join(' ')}</td></tr>`;
+    }
+    html+='</table>';
+  }
+  pn.innerHTML=html||'<div class="spin">没有可读的 DAT</div>';
+}
+
+async function showFonts(){
+  markType(null);
+  const pn=pane();
+  let html='<table><tr><th>文件</th><th>字数</th><th>宽</th><th>高</th><th>每字字节</th><th>数据基底</th></tr>';
+  for(const m of MANIFEST.filter(x=>x.magic===MGCF)){
+    let b; try{ b=await getFile(m.name); }catch(e){ continue; }
+    const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
+    const bpc=dv.getUint16(7,true), cnt=dv.getUint16(9,true);
+    html+=`<tr><td>${m.name}</td><td>${cnt}</td><td>${b[6]}</td><td>${b[5]}</td><td>${bpc}</td>`+
+          `<td>0x${(b.length-cnt*bpc).toString(16).toUpperCase()}</td></tr>`;
+  }
+  html+='</table><p class="meta">字形需垂直翻转（列序自下而上）；索引为字码升序排名。</p>';
+  pn.innerHTML=html;
+}
+
+function showAlgo(){
+  markType(null);
+  pane().innerHTML=`
+<h2>1. 图集容器（MGP2）</h2>
+<p>所有 <code>.PAT</code> 文件都是这个容器。</p>
+<pre>0x00 4   "MGP2"
+0x1D 4   帧数 (u32)
+0x21 2   帧索引表偏移 (u16)
+0x23 1   编码方式  0=不压缩  1=RLE  2=LZW
+0x26 1   是否每帧带副调色板
+0x27 1   副调色板起始索引
+0x28 1   副调色板项数
+0x3D 768 基础调色板（6bit VGA）</pre>
+<p>帧索引表每项 8 字节：<code>u32 偏移 / u16 宽 / u16 高</code>。
+第一项的偏移减去索引表偏移，再除以 8，就是帧数。</p>
+<p>每帧的数据 = <b>压缩码流</b> + <b>可选的副调色板</b>（紧跟在码流后面）。</p>
+
+<h2>2. LZW 解压</h2>
+<table><tr><th>项</th><th>值</th></tr>
+<tr><td>初始码宽</td><td>9 bit</td></tr>
+<tr><td>CLEAR / END</td><td>0x100 / 0x101</td></tr>
+<tr><td>第一个可用码</td><td>0x102</td></tr>
+<tr><td>码宽扩展</td><td>下一个可用码达到 512 / 1024 / 2048 时 +1 bit</td></tr>
+<tr><td>词典项</td><td>前缀 + <b>字符串首字符</b></td></tr></table>
+<pre>读到 code：
+  code &lt; next → 输出该词的字符串
+  code = next → 输出「上一个词 + 上一个词的首字符」   (KwKwK)
+  新词条 = 上一个词 + 当前词的首字符
+  next++，命中 512/1024/2048 时码宽 +1</pre>
+<p><b>顶栏的「LZW 词典」开关</b>可以在「首字符」和「末字符」之间切换：<br>
+原版用的是首字符；切换到末字符可以看到解码错误造成的满屏噪点，
+这正是修复前后的差别。</p>
+
+<h2>3. 调色板</h2>
+<pre>基础调色板 + 副调色板按 [起始索引, 起始索引+项数) 覆盖，得到每帧的实际调色板</pre>
+<p>VGA 是 6bit 色深，转成 8bit 有两种写法：</p>
+<table><tr><th>写法</th><th>公式</th><th>例：59</th></tr>
+<tr><td>位复制（原版/DOSBox）</td><td>(v &lt;&lt; 2) | (v &gt;&gt; 4)</td><td>239</td></tr>
+<tr><td>直接乘 4</td><td>v * 4</td><td>236</td></tr></table>
+<p><b>顶栏的「调色板」开关</b>可切换两者，差别最多 3 个色阶。</p>
+
+<h2>4. 字库（MGCF）</h2>
+<pre>0x00 4   "MGCF"
+0x05 1   字高 h      0x06 1  字宽 w
+0x07 2   每字字节数 bpc (u16)
+0x09 2   字数 count (u16)
+0x0B …   码表，每项 2 字节 (lead, trail)，Big5</pre>
+<p>数据基底 = <b>文件大小 − 字数 × 每字字节数</b>（不是固定偏移）。</p>
+<p>字形为 24 行 × 3 字节，最高位在左，且<b>行序自下而上</b>（需要垂直翻转）。</p>
+<p>字形索引 = 该字码按 <code>(lead&lt;&lt;8)|trail</code> 升序排序后的名次。</p>
+
+<h2>5. 数据表（MGDA）</h2>
+<pre>0x00 4   "MGDA"
+0x1D 4   记录数 (u32)
+0x21 2   每条记录字节数 (u16)
+末尾     记录区，起点 = 文件大小 − 记录数 × 每条字节数</pre>
+<table><tr><th>文件</th><th>条数</th><th>每条</th><th>用途</th></tr>
+<tr><td>AREA.DAT</td><td>54</td><td>31</td><td>地点：名称 + 三个时段的图号</td></tr>
+<tr><td>EVENT.DAT</td><td>123</td><td>51</td><td>事件：4 层图号</td></tr>
+<tr><td>PERSON.DAT</td><td>35</td><td>22</td><td>人物：名称 + 头像基号</td></tr>
+<tr><td>FACE.DAT</td><td>136</td><td>25</td><td>头像表情</td></tr>
+<tr><td>ITEM.DAT</td><td>66</td><td>16</td><td>道具</td></tr></table>
+
+<h2>6. 索引 0 = 透明</h2>
+<p>引擎把调色板索引 0 当作透明色。不同文件的索引 0 含义不同：</p>
+<table><tr><th>文件</th><th>索引 0 占比</th><th>含义</th></tr>
+<tr><td>AREA</td><td>1.7%</td><td>整屏画布的透明填充</td></tr>
+<tr><td>EVENT</td><td>0%</td><td>不使用</td></tr>
+<tr><td>SYSTEM</td><td>23%</td><td><b>真正的黑色</b>，不应透明</td></tr>
+<tr><td>FACE / PERSON</td><td>25% / 53%</td><td>透明底色</td></tr></table>
+<p>所以顶栏的「索引0=透明」开关默认开启：透明区域显示为棋盘格。
+AREA 的 #0 帧是 640×479 的整屏画布，关掉这个开关就会看到上下两截填充色。</p>`;
+}
+
+/* ================= 简 / 繁 ================= */
+let LANG = 's';
+const textBase = new WeakMap();
+
+function convNode(node, toT) {
+  let base = textBase.get(node);
+  if (base === undefined) { base = node.nodeValue; textBase.set(node, base); }
+  node.nodeValue = toT ? [...base].map(c => S2T[c] || c).join('') : base;
+}
+
+function applyLang(root) {
+  const toT = LANG === 't';
+  const w = document.createTreeWalker(root || document.body, NodeFilter.SHOW_TEXT);
+  let n;
+  while ((n = w.nextNode())) {
+    const tag = n.parentNode && n.parentNode.tagName;
+    if (tag === 'SCRIPT' || tag === 'STYLE') continue;
+    convNode(n, toT);
+  }
+  document.title = toT ? '紅樓夢十二金釵 · 素材瀏覽器' : '红楼梦十二金钗 · 素材浏览器';
+}
+
+function bindLang() {
+  const el = document.getElementById('segLang');
+  el.querySelectorAll('button').forEach(b => {
+    b.onclick = () => {
+      el.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      LANG = b.dataset.v;
+      applyLang();
+    };
+  });
+}
+
+/* 动态内容：新插入节点自动跟随当前语言 */
+function watchLang() {
+  const mo = new MutationObserver(muts => {
+    if (LANG !== 't') return;
+    for (const m of muts) {
+      for (const nd of m.addedNodes) {
+        if (nd.nodeType === 1) applyLang(nd);
+        else if (nd.nodeType === 3 && nd.parentNode) convNode(nd, true);
+      }
+    }
+  });
+  mo.observe(document.body, { childList: true, subtree: true });
+}
+
+bindLang();
+watchLang();
+
+/* ================= 启动 ================= */
+async function boot(){
+  const pick=document.getElementById('pick');
+  document.getElementById('btnOpen').onclick=()=>pick.click();
+  document.getElementById('btnValidate').onclick=async ()=>{
+    if(!IMG){ pane().innerHTML='<div class="spin">请先打开光盘镜像。</div>'; return; }
+    const p=pane(); p.innerHTML='<div class="spin">校验中…</div>';
+    await validate(); p.innerHTML=validationHTML(); markType(null);
+  };
+  pick.onchange=async (e)=>{
+    const f=e.target.files[0]; if(!f) return;
+    const info=document.getElementById('mode');
+    info.textContent='正在解析镜像…';
+    try{
+      IMG=await openIsoImage(f);
+      FILES={}; PATS={}; FONS={}; cache.clear(); curPat=null; curIdx=null;
+      const sec=IMG.sector===2352?'MODE1/2352':'2048 纯数据';
+      const idx=await IMG.walk();
+      info.textContent=`${f.name} · ${sec} · ${Object.keys(idx).length} 个文件`;
+      document.getElementById('thumbs').innerHTML='<div class="spin">读取素材索引…</div>';
+      await validate();
+      buildTypes();
+      const first=PAT_NAMES().find(k=>VALID.find(v=>v.name===k+'.PAT'&&v.state!=='missing'));
+      if(first) showPat(first);
+      else pane().innerHTML=validationHTML();
+    }catch(err){
+      info.textContent='';
+      pane().innerHTML=`<div class="spin" style="color:var(--warn)">打开失败：${err.message}</div>`;
+    }
+  };
+}
+boot();
+</script>
+</body>
+</html>
