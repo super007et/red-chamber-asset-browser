@@ -821,7 +821,8 @@ function clearMarks(){
   document.querySelectorAll('#audlist button,#cdlist button').forEach(x=>x.classList.remove('on'));
 }
 /* ---- CD 播放器（<audio> 流式：边下边播，原生 seek） ---- */
-const CDT={el:null,no:null};
+const CDT={el:null,no:null,dur:0};
+let seeking=false;   /* 正在拖进度条：此时不让 timeupdate 改滑块 */
 function fmtT(x){ x=Math.max(0,Math.round(x)); return Math.floor(x/60)+':'+String(x%60).padStart(2,'0'); }
 function cdEl(){
   if(!CDT.el){
@@ -830,12 +831,19 @@ function cdEl(){
     a.ontimeupdate=()=>cdUI();
     a.onloadedmetadata=()=>cdUI();
     a.onended=()=>{ CDT.no=null; cdUI(); cdMarks(); const st=document.getElementById('audstat'); if(st) st.textContent='播放结束'; };
-    a.onerror=()=>{ const st=document.getElementById('audstat'); if(st) st.textContent='音轨加载失败'; cdMarks(); };
+    a.onerror=()=>{ const st=document.getElementById('audstat');
+      if(st) st.textContent = IMG ? '音轨加载失败' : '音轨加载失败：先点「打开光盘镜像…」选择 HLM.bin';
+      cdMarks(); };
     CDT.el=a;
   }
   return CDT.el;
 }
 function cdPlaying(){ return !!(CDT.el && !CDT.el.paused && !CDT.el.ended); }
+function cdDur(){
+  const a=CDT.el;
+  if(a && isFinite(a.duration) && a.duration>0) return a.duration;
+  return CDT.dur || 0;                 /* 有些浏览器流式 WAV 一开始 duration=Infinity */
+}
 function cdMarks(){
   document.querySelectorAll('#cdlist button').forEach(b=>{
     b.classList.toggle('on', cdPlaying() && b.dataset.no===String(CDT.no));
@@ -845,9 +853,9 @@ function cdUI(){
   const a=CDT.el;
   const t=document.getElementById('cdtime'), sk=document.getElementById('cdseek'), btn=document.getElementById('cdplay');
   if(!t||!sk) return;
-  const d=(a&&isFinite(a.duration))?a.duration:0, p=a?a.currentTime:0;
-  t.textContent=fmtT(p)+' / '+fmtT(d);
-  if(document.activeElement!==sk) sk.value=String(d?Math.round(p/d*1000):0);
+  const d=cdDur(), p=a?a.currentTime:0;
+  if(!seeking) t.textContent=fmtT(p)+' / '+fmtT(d);
+  if(!seeking && document.activeElement!==sk) sk.value=String(d?Math.round(p/d*1000):0);
   if(btn) btn.textContent=cdPlaying()?'❚❚':'▶';
 }
 function cdKillSrc(){
@@ -878,6 +886,7 @@ async function playCdda(no){
   }
   stopAudio();
   CDT.no=no;
+  { const t0=(TRACKS||[]).find(x=>x.no===no); CDT.dur = t0 ? t0.sectors*2352/176400 : 0; }
   const pl=document.getElementById('cdplayer');
   if(pl) pl.style.display='flex';
   const nm=document.getElementById('cdname'); if(nm) nm.textContent='轨 '+no;
@@ -930,10 +939,27 @@ function showAudioList(){
   if(pb) pb.onclick=()=>cdToggle();
   const sk=document.getElementById('cdseek');
   if(sk){
-    sk.oninput=()=>{ const a=CDT.el, t=document.getElementById('cdtime');
-      if(t&&a&&isFinite(a.duration)) t.textContent=fmtT(sk.value/1000*a.duration)+' / '+fmtT(a.duration); };
-    sk.onchange=()=>{ const a=CDT.el; if(!a||!isFinite(a.duration)) return;
-      a.currentTime=sk.value/1000*a.duration; cdUI(); };
+    const preview=()=>{
+      const a=CDT.el, t=document.getElementById('cdtime'), d=cdDur();
+      if(t&&d) t.textContent=fmtT(sk.value/1000*d)+' / '+fmtT(d);
+    };
+    const begin=()=>{ seeking=true; };
+    const commit=()=>{
+      const a=CDT.el, d=cdDur();
+      if(a&&d){
+        const to=sk.value/1000*d;
+        try{ a.currentTime=to; }catch(e){}
+        if(!(a.seekable && a.seekable.length)){      /* 流还没起来：稍后再试 */
+          setTimeout(()=>{ try{ a.currentTime=to; }catch(e){} }, 150);
+        }
+      }
+      seeking=false; cdUI();
+    };
+    sk.onpointerdown=begin; sk.onpointerup=commit;
+    sk.onmousedown=begin;   sk.onmouseup=commit;
+    sk.ontouchstart=begin;  sk.ontouchend=commit;
+    sk.oninput=()=>{ seeking=true; preview(); };
+    sk.onchange=commit;
   }
   (function(){
     const sec=document.getElementById('cdsec'), box2=document.getElementById('cdlist');
