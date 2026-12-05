@@ -89,7 +89,44 @@ new_algo = '''function showAlgo(){
 <tr><td>SYSTEM</td><td>23%</td><td><b>真正的黑色</b>，不应透明</td></tr>
 <tr><td>FACE / PERSON</td><td>25% / 53%</td><td>透明底色</td></tr></table>
 <p>所以顶栏的「索引0=透明」开关默认开启：透明区域显示为棋盘格。
-<h2>7. 开场动画（FLC）</h2>
+<h2>7. 剧本（GAME.SCR）</h2>
+<pre>0x00 …  整文件单字节替换    明文 = (0x10B - 密文) &amp; 0xFF
+解出后就是纯文本脚本：
+  PROC 名字        过程定义
+  IF / ELSE / ENDIF  条件
+  SAY n,'台词'     第 n 号头像 + 台词
+  MSG '文字'       对话框文字
+  GOTOAREA n / GOTO 名字 / CALL 名字
+  CheckItem n / GIVEITEM / GETITEM / ADDSKILL / TRAINSKILL
+  INCTIME / INCDAY / SAVEGAME / LOADGAME / OPENEND / GAMEEND</pre>
+<p>全部 416 806 字节 → 解密后 12 000+ 行、<b>360 个 PROC</b>。引擎按名字调用
+<code>BEFOREMOVE</code>、<code>AREA01..54</code>、<code>SEARCH</code>、<code>USEITEM</code>、
+<code>GOODNIGHT</code>、<code>SICK</code>，其余过程由脚本自己 <code>CALL</code>。</p>
+
+<h2>8. 字库（点阵）</h2>
+<pre>头 31 字节：
+  0x00 4   "MGCF"
+  0x05 1   高 h        0x06 1   宽 w
+  0x07 2   每字字节数 bpc (u16)
+  0x09 2   字数 count (u16)
+  0x1F …   码表：每项 u16 小端 = (lead&lt;&lt;8)|trail，升序
+末尾     点阵：共 count × bpc 字节
+          数据基底 = 文件大小 − count × bpc
+          码表起点 = 数据基底 − count × 2</pre>
+<p>每字 = <code>h</code> 行、每行 <code>ceil(w/8)</code> 字节，<b>MSB 在左</b>，
+且<b>行序自下而上</b>（要垂直翻转）。字形索引 = 码表里的次序（码表升序）。
+<code>CM16/SETUP</code> 的 <code>bpc=30</code>、<code>stride=2</code>，所以实际是 <b>15 行</b>，
+不能直接用头里的 h。</p>
+
+<h2>9. 音频</h2>
+<table><tr><th>类型</th><th>格式</th></tr>
+<tr><td>音效 <code>AUDIO/*.DWD</code></td><td>DiamondWare Digitized：8-bit 有符号单声道，
+采样率在 +0x20（11111 / 11025），数据起点 +0x32（+10 字节 0x69 标记后）</td></tr>
+<tr><td>CD 音乐</td><td>44.1 kHz / 16-bit / 立体声，按扇区切片后交给 <code>&lt;audio&gt;</code> 流式播放</td></tr></table>
+<p>CD 音轨边界不由 <code>.cue</code> 决定：cue 的 <code>INDEX 01</code> 比音乐实际起点晚 1.0–1.85 秒，
+直接用会把下一首的开头带进来。播放器用的是按静音间隙实测出来的边界表。</p>
+
+<h2>10. 开场动画（FLC）</h2>
 <p><code>OPEN.PAT</code> 和 <code>MARK.PAT</code> 不是图集，是 <b>Autodesk FLC</b> 动画
 （魔数 <code>0xAF12</code>）：OPEN 690 帧、MARK 57 帧，都是 640×480、100 ms/帧。</p>
 <p>顶栏的「视频 OPEN / 视频 MARK」可以直接播放，左侧缩略图每 10 帧一张，点一下就跳过去。</p>
