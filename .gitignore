@@ -1,4 +1,4 @@
-# 游戏文件（版权保护，绝不入库）
+# ===== 游戏文件：版权保护，绝不入库 =====
 game/
 cd_clean/
 cd/
@@ -9,10 +9,14 @@ cd/
 *.BIN
 *.CUE
 *.ISO
+*.DWD
+*.PAL
+*.SCR
 
-# 输出
+# 构建中间产物 / 输出
 out/
 dist/
+manifest.json
 
 # Python
 __pycache__/
