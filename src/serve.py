@@ -81,6 +81,15 @@ class DirSource:
     # ---- CD-DA（HLM.cue / HLM.bin）----
     def _cue_tracks(self):
         import re
+        # 优先用实测修正过的边界表（cue 的 INDEX 比真实起点晚 1~2 秒）
+        fixed = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                             "data", "cd_tracks.json")
+        if os.path.exists(fixed):
+            import json
+            rows = json.load(open(fixed, encoding="utf-8"))
+            return [{"no": r["no"], "lba": r["lba"],
+                     "sectors": r["sectors"],
+                     "secs": round(r["sectors"] * 2352 / 176400.0, 2)} for r in rows]
         cue = os.path.join(self.path, "HLM.cue")
         if not os.path.exists(cue):
             return []

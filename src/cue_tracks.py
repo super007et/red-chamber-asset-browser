@@ -9,6 +9,12 @@ GAME = os.path.join(WS, "game", "HLM")
 
 
 def tracks():
+    # 优先用实测修正过的边界表（cue 的 INDEX 比真实起点晚 1~2 秒）
+    fixed = os.path.join(WS, "data", "cd_tracks.json")
+    if os.path.exists(fixed):
+        import json
+        rows = json.load(open(fixed, encoding="utf-8"))
+        return [{"no": r["no"], "lba": r["lba"], "sectors": r["sectors"]} for r in rows]
     cue = os.path.join(GAME, "HLM.cue")
     if not os.path.exists(cue):
         return []
