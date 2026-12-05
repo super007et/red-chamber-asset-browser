@@ -557,20 +557,117 @@ async function showDats(){
   pn.innerHTML=html||'<div class="spin">没有可读的 DAT</div>';
 }
 
-async function showFonts(){
-  stopVid();
-  markType(null);
-  const pn=pane();
-  let html='<table><tr><th>文件</th><th>字数</th><th>宽</th><th>高</th><th>每字字节</th><th>数据基底</th></tr>';
-  for(const m of MANIFEST.filter(x=>x.magic===MGCF)){
-    let b; try{ b=await getFile(m.name); }catch(e){ continue; }
-    const dv=new DataView(b.buffer,b.byteOffset,b.byteLength);
-    const bpc=dv.getUint16(7,true), cnt=dv.getUint16(9,true);
-    html+=`<tr><td>${m.name}</td><td>${cnt}</td><td>${b[6]}</td><td>${b[5]}</td><td>${bpc}</td>`+
-          `<td>0x${(b.length-cnt*bpc).toString(16).toUpperCase()}</td></tr>`;
+/* ================= 字库查看器 ================= */
+let FONT={file:null,buf:null,info:null,page:0};
+const FONT_COLS=16, FONT_ROWS=8, FONT_PER=FONT_COLS*FONT_ROWS;
+
+/* MGCF: +5 高 +6 宽，+7 u16 每字字节数，+9 u16 字数
+   码表在 dataOff - cnt*2，每项 u16 小端 = (lead<<8)|trail，升序
+   点阵：stride=ceil(宽/8)，行序自下而上（要垂直翻转），MSB 在左 */
+function parseMGCF(b){
+  const w=b[6], h=b[5];
+  const bpc=b[7]|(b[8]<<8), cnt=b[9]|(b[10]<<8);
+  const dataOff=b.length-cnt*bpc;
+  const codesOff=dataOff-cnt*2;
+  const stride=Math.ceil(w/8);
+  return {w,h,bpc,cnt,dataOff,codesOff,stride,rows:Math.round(bpc/stride)};
+}
+function mgcfCode(b,f,i){ return b[f.codesOff+2*i] | (b[f.codesOff+2*i+1]<<8); }
+let BIG5DEC=null;
+function fontChar(code){
+  try{
+    if(!BIG5DEC) BIG5DEC=new TextDecoder('big5');
+    const t=BIG5DEC.decode(new Uint8Array([code>>8, code&0xFF]));
+    return t || ('0x'+code.toString(16).toUpperCase());
+  }catch(e){ return '0x'+code.toString(16).toUpperCase(); }
+}
+function drawMGCFGlyph(ctx,b,f,i,ox,oy,scale){
+  const base=f.dataOff+i*f.bpc, st=f.stride, rows=f.rows;
+  ctx.fillStyle='#e6e8ec';
+  for(let r=0;r<rows;r++){
+    const src=(rows-1-r)*st;               /* 源数据自下而上 */
+    for(let c=0;c<f.w;c++){
+      if(b[base+src+(c>>3)] & (0x80>>(c&7))) ctx.fillRect(ox+c*scale, oy+r*scale, scale, scale);
+    }
   }
-  html+='</table><p class="meta">字形需垂直翻转（列序自下而上）；索引为字码升序排名。</p>';
+}
+async function showFonts(){
+  stopVid(); markType(null);
+  const pn=pane();
+  const fonts=MANIFEST.filter(x=>x.magic===MGCF);
+  let html='<table><tr><th>文件</th><th>字数</th><th>宽×高</th><th>每字字节</th><th>码表位置</th><th>数据基底</th></tr>';
+  for(const m of fonts){
+    let b; try{ b=await getFile(m.name); }catch(e){ continue; }
+    const f=parseMGCF(b);
+    html+=`<tr><td>${m.name}</td><td>${f.cnt}</td><td>${f.w}×${f.h}</td><td>${f.bpc}</td>`+
+          `<td>0x${f.codesOff.toString(16).toUpperCase()}</td><td>0x${f.dataOff.toString(16).toUpperCase()}</td></tr>`;
+  }
+  html+='</table><p class="meta">点阵 MSB 在左、行序自下而上（已翻转）；索引 = 码表里的次序。</p>';
+  html+='<div id="fvbtns" style="display:flex;gap:5px;flex-wrap:wrap;margin:8px 0"></div>';
+  html+='<div class="meta" id="fvmeta" style="margin-bottom:6px"></div>';
+  html+='<canvas id="fvcanvas" style="background:#0c0e11;border:1px solid var(--line);border-radius:6px"></canvas>';
+  html+='<div style="display:flex;gap:8px;align-items:center;margin-top:8px">'+
+        '<button class="btn" id="fvprev">上一页</button>'+
+        '<span class="meta" id="fvpage"></span>'+
+        '<button class="btn" id="fvnext">下一页</button>'+
+        '<button class="btn" id="fvfirst">第一页</button></div>';
   pn.innerHTML=html;
+
+  const bar=document.getElementById('fvbtns');
+  fonts.forEach(m=>{
+    const b=document.createElement('button');
+    b.className='btn';
+    b.textContent=m.name.replace(/\.FON$/i,'');
+    b.dataset.f=m.name;
+    b.onclick=()=>loadFontView(m.name);
+    bar.appendChild(b);
+  });
+  document.getElementById('fvprev').onclick=()=>{ if(FONT.page>0){ FONT.page--; renderFontPage(); } };
+  document.getElementById('fvnext').onclick=()=>{
+    const max=Math.ceil((FONT.info?FONT.info.cnt:0)/FONT_PER)-1;
+    if(FONT.page<max){ FONT.page++; renderFontPage(); }
+  };
+  document.getElementById('fvfirst').onclick=()=>{ FONT.page=0; renderFontPage(); };
+  const pick=(FONT.file && fonts.some(m=>m.name===FONT.file)) ? FONT.file : (fonts[0]&&fonts[0].name);
+  if(pick) await loadFontView(pick);
+}
+async function loadFontView(name){
+  FONT.file=name; FONT.page=0;
+  FONT.buf=await getFile(name);
+  FONT.info=parseMGCF(FONT.buf);
+  document.querySelectorAll('#fvbtns button').forEach(b=>{
+    const on=b.dataset.f===name;
+    b.style.borderColor=on?'var(--accent)':'';
+    b.style.color=on?'var(--accent)':'';
+  });
+  renderFontPage();
+}
+function renderFontPage(){
+  const b=FONT.buf, f=FONT.info, c=document.getElementById('fvcanvas');
+  if(!b||!f||!c) return;
+  const cw=34, chh=48, DPR=2;
+  c.width=FONT_COLS*cw*DPR; c.height=FONT_ROWS*chh*DPR;
+  c.style.width=(FONT_COLS*cw)+'px'; c.style.height=(FONT_ROWS*chh)+'px';
+  const ctx=c.getContext('2d');
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  ctx.fillStyle='#0c0e11'; ctx.fillRect(0,0,FONT_COLS*cw,FONT_ROWS*chh);
+  ctx.font='11px "Microsoft YaHei","Segoe UI",sans-serif';
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  const start=FONT.page*FONT_PER;
+  for(let k=0;k<FONT_PER;k++){
+    const idx=start+k;
+    if(idx>=f.cnt) break;
+    const col=k%FONT_COLS, row=(k/FONT_COLS)|0;
+    const ox=col*cw+Math.floor((cw-f.w)/2), oy=row*chh+5;
+    drawMGCFGlyph(ctx,b,f,idx,ox,oy,1);
+    ctx.fillStyle='#9aa3b2';
+    ctx.fillText(fontChar(mgcfCode(b,f,idx)), (col+0.5)*cw, row*chh+39);
+  }
+  const pages=Math.ceil(f.cnt/FONT_PER);
+  const pg=document.getElementById('fvpage');
+  if(pg) pg.textContent=`第 ${FONT.page+1} / ${pages} 页 · 第 ${start+1}–${Math.min(start+FONT_PER,f.cnt)} 字 · 共 ${f.cnt} 字`;
+  const meta=document.getElementById('fvmeta');
+  if(meta) meta.textContent=`${FONT.file} — ${f.w}×${f.h}，点阵 ${f.rows} 行 × ${f.stride} 字节，共 ${f.cnt} 字`;
 }
 
 function showAlgo(){
